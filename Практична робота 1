@@ -1,0 +1,777 @@
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.List;
+
+// ============== ІНТЕРФЕЙСИ ==============
+
+// TODO 1: Searchable
+interface Searchable {
+    boolean matches(String query);
+}
+
+// TODO 2: Rentable
+interface Rentable {
+    boolean rent(String userName);
+    boolean returnItem();
+    boolean isAvailable();
+}
+
+// TODO 3: Displayable
+interface Displayable {
+    String[] toTableRow();
+}
+
+// ============== БАЗОВІ КЛАСИ ==============
+
+// TODO 4: LibraryItem as abstract and implement interfaces
+abstract class LibraryItem implements Searchable, Rentable, Displayable {
+    protected String id;           // Унікальний ідентифікатор
+    protected String title;        // Назва елемента
+    protected int year;            // Рік видання
+    protected boolean available;   // Чи доступний для оренди
+    protected String rentedBy;     // Ким орендовано (null якщо вільний)
+    protected LocalDate rentDate;  // Дата оренди
+
+    public LibraryItem(String id, String title, int year) {
+        this.id = id;
+        this.title = title;
+        this.year = year;
+        this.available = true;
+        this.rentedBy = null;
+        this.rentDate = null;
+    }
+
+    // TODO 5: rent()
+    @Override
+    public boolean rent(String userName) {
+        if (!available) return false;
+        if (userName == null || userName.trim().isEmpty()) return false;
+        available = false;
+        rentedBy = userName.trim();
+        rentDate = LocalDate.now();
+        return true;
+    }
+
+    // TODO 6: returnItem()
+    @Override
+    public boolean returnItem() {
+        if (available) return false; // nothing to return
+        available = true;
+        rentedBy = null;
+        rentDate = null;
+        return true;
+    }
+
+    // TODO 7: isAvailable()
+    @Override
+    public boolean isAvailable() {
+        return available;
+    }
+
+    // TODO 8: matches()
+    @Override
+    public boolean matches(String query) {
+        if (query == null) return false;
+        String lowerQuery = query.toLowerCase();
+        if (id != null && id.toLowerCase().contains(lowerQuery)) return true;
+        if (title != null && title.toLowerCase().contains(lowerQuery)) return true;
+        return false;
+    }
+
+    // TODO 9: abstract getType()
+    public abstract String getType();
+
+    // Getters (не змінюйте)
+    public String getId() { return id; }
+    public String getTitle() { return title; }
+    public int getYear() { return year; }
+    public String getRentedBy() { return rentedBy; }
+}
+
+// TODO 10: Book
+class Book extends LibraryItem {
+    private String author;
+    private int pages;
+
+    public Book(String id, String title, int year, String author, int pages) {
+        super(id, title, year);
+        this.author = author;
+        this.pages = pages;
+    }
+
+    @Override
+    public String getType() {
+        return "Книга";
+    }
+
+    @Override
+    public String[] toTableRow() {
+        String status = available ? "Доступна" : "Орендована";
+        String rented = rentedBy != null ? rentedBy : "-";
+        return new String[] {
+            id,
+            getType(),
+            title,
+            String.valueOf(year),
+            "Автор: " + author + ", Сторінок: " + pages,
+            status,
+            rented
+        };
+    }
+
+    @Override
+    public boolean matches(String query) {
+        if (query == null) return false;
+        return super.matches(query) || (author != null && author.toLowerCase().contains(query.toLowerCase()));
+    }
+
+    // getters
+    public String getAuthor() { return author; }
+    public int getPages() { return pages; }
+}
+
+// TODO 11: Magazine
+class Magazine extends LibraryItem {
+    private int issueNumber;
+    private String publisher;
+
+    public Magazine(String id, String title, int year, int issueNumber, String publisher) {
+        super(id, title, year);
+        this.issueNumber = issueNumber;
+        this.publisher = publisher;
+    }
+
+    @Override
+    public String getType() {
+        return "Журнал";
+    }
+
+    @Override
+    public String[] toTableRow() {
+        String status = available ? "Доступний" : "Орендований";
+        String rented = rentedBy != null ? rentedBy : "-";
+        return new String[] {
+            id,
+            getType(),
+            title,
+            String.valueOf(year),
+            "Випуск: " + issueNumber + ", Видавець: " + publisher,
+            status,
+            rented
+        };
+    }
+
+    @Override
+    public boolean matches(String query) {
+        if (query == null) return false;
+        return super.matches(query) || (publisher != null && publisher.toLowerCase().contains(query.toLowerCase()));
+    }
+
+    // getters
+    public int getIssueNumber() { return issueNumber; }
+    public String getPublisher() { return publisher; }
+}
+
+// TODO 12: DVD
+class DVD extends LibraryItem {
+    private String director;
+    private int duration; // minutes
+
+    public DVD(String id, String title, int year, String director, int duration) {
+        super(id, title, year);
+        this.director = director;
+        this.duration = duration;
+    }
+
+    @Override
+    public String getType() {
+        return "DVD";
+    }
+
+    @Override
+    public String[] toTableRow() {
+        String status = available ? "Доступний" : "Орендований";
+        String rented = rentedBy != null ? rentedBy : "-";
+        return new String[] {
+            id,
+            getType(),
+            title,
+            String.valueOf(year),
+            "Режисер: " + director + ", Тривалість: " + duration + " хв",
+            status,
+            rented
+        };
+    }
+
+    @Override
+    public boolean matches(String query) {
+        if (query == null) return false;
+        return super.matches(query) || (director != null && director.toLowerCase().contains(query.toLowerCase()));
+    }
+
+    // getters
+    public String getDirector() { return director; }
+    public int getDuration() { return duration; }
+}
+
+// ============== GENERIC-КЛАСИ ==============
+
+// TODO 13: Repository<T extends LibraryItem>
+class Repository<T extends LibraryItem> {
+    private List<T> items;
+
+    public Repository() {
+        items = new ArrayList<>();
+    }
+
+    public void add(T item) {
+        if (item != null) items.add(item);
+    }
+
+    public boolean remove(String id) {
+        if (id == null) return false;
+        for (int i = 0; i < items.size(); i++) {
+            T it = items.get(i);
+            if (id.equals(it.getId())) {
+                items.remove(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public T findById(String id) {
+        if (id == null) return null;
+        for (T it : items) {
+            if (id.equals(it.getId())) return it;
+        }
+        return null;
+    }
+
+    public List<T> getAll() {
+        return new ArrayList<>(items);
+    }
+
+    public List<T> search(String query) {
+        List<T> results = new ArrayList<>();
+        if (query == null) return results;
+        for (T it : items) {
+            if (it.matches(query)) results.add(it);
+        }
+        return results;
+    }
+}
+
+// TODO 14: LibraryManager
+class LibraryManager {
+    private Repository<Book> bookRepository;
+    private Repository<Magazine> magazineRepository;
+    private Repository<DVD> dvdRepository;
+
+    public LibraryManager() {
+        bookRepository = new Repository<>();
+        magazineRepository = new Repository<>();
+        dvdRepository = new Repository<>();
+    }
+
+    public void addItem(LibraryItem item) {
+        if (item instanceof Book) {
+            bookRepository.add((Book) item);
+        } else if (item instanceof Magazine) {
+            magazineRepository.add((Magazine) item);
+        } else if (item instanceof DVD) {
+            dvdRepository.add((DVD) item);
+        }
+    }
+
+    public List<LibraryItem> getAllItems() {
+        List<LibraryItem> allItems = new ArrayList<>();
+        allItems.addAll(bookRepository.getAll());
+        allItems.addAll(magazineRepository.getAll());
+        allItems.addAll(dvdRepository.getAll());
+        return allItems;
+    }
+
+    public List<LibraryItem> searchAll(String query) {
+        List<LibraryItem> results = new ArrayList<>();
+        results.addAll(bookRepository.search(query));
+        results.addAll(magazineRepository.search(query));
+        results.addAll(dvdRepository.search(query));
+        return results;
+    }
+
+    public LibraryItem findById(String id) {
+        LibraryItem li = bookRepository.findById(id);
+        if (li != null) return li;
+        li = magazineRepository.findById(id);
+        if (li != null) return li;
+        li = dvdRepository.findById(id);
+        if (li != null) return li;
+        return null;
+    }
+}
+
+// ============== GUI (НЕ ЗМІНЮЙТЕ) ==============
+
+public class LibraryManagementApp extends JFrame {
+    private LibraryManager manager;
+    private JTable table;
+    private DefaultTableModel tableModel;
+    private JTextField searchField;
+    private JComboBox<String> filterCombo;
+
+    public LibraryManagementApp() {
+        manager = new LibraryManager();
+        initializeTestData();
+        setupUI();
+    }
+
+    private void initializeTestData() {
+        // TODO 15: додати тестові дані (мінімум 3 книги, 2 журнали, 2 DVD)
+        Book book1 = new Book("B001", "Війна і мир", 1869, "Лев Толстой", 1225);
+        Book book2 = new Book("B002", "Преступление и наказание", 1866, "Ф. Достоевский", 671);
+        Book book3 = new Book("B003", "Маленький принц", 1943, "Антуан де Сент-Екзюпері", 96);
+
+        Magazine mag1 = new Magazine("M001", "National Geographic", 2023, 145, "NG Society");
+        Magazine mag2 = new Magazine("M002", "Вокруг света", 2022, 78, "Издательство Вокруг света");
+
+        DVD dvd1 = new DVD("D001", "Матриця", 1999, "Вачовскі", 136);
+        DVD dvd2 = new DVD("D002", "Інтерстеллар", 2014, "Крістофер Нолан", 169);
+
+        // Додаємо в менеджер
+        manager.addItem(book1);
+        manager.addItem(book2);
+        manager.addItem(book3);
+        manager.addItem(mag1);
+        manager.addItem(mag2);
+        manager.addItem(dvd1);
+        manager.addItem(dvd2);
+
+        // Для прикладу — познущатись: орендуємо одну річ, щоб побачити стан "Орендована"
+        book2.rent("Іван Іванович");
+    }
+
+    private void setupUI() {
+        setTitle("Система управління бібліотекою");
+        setSize(1100, 600);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout(10, 10));
+
+        // Верхня панель з пошуком та фільтрами
+        JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        topPanel.add(new JLabel("Пошук:"));
+        searchField = new JTextField(20);
+        topPanel.add(searchField);
+
+        JButton searchBtn = new JButton("Шукати");
+        topPanel.add(searchBtn);
+
+        JButton clearSearchBtn = new JButton("Очистити");
+        topPanel.add(clearSearchBtn);
+
+        topPanel.add(new JLabel("Фільтр:"));
+        filterCombo = new JComboBox<>(new String[]{"Усі", "Книги", "Журнали", "DVD", "Доступні", "Орендовані"});
+        topPanel.add(filterCombo);
+
+        add(topPanel, BorderLayout.NORTH);
+
+        // Таблиця
+        String[] columns = {"ID", "Тип", "Назва", "Рік", "Додатково", "Статус", "Орендовано"};
+        tableModel = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        table = new JTable(tableModel);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getColumnModel().getColumn(2).setPreferredWidth(200);
+        table.getColumnModel().getColumn(4).setPreferredWidth(250);
+
+        JScrollPane scrollPane = new JScrollPane(table);
+        add(scrollPane, BorderLayout.CENTER);
+
+        // Нижня панель з кнопками
+        JPanel bottomPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        JButton rentBtn = new JButton("Орендувати");
+        JButton returnBtn = new JButton("Повернути");
+        JButton addBtn = new JButton("Додати елемент");
+        JButton refreshBtn = new JButton("Оновити");
+        JButton statsBtn = new JButton("Статистика");
+
+        bottomPanel.add(rentBtn);
+        bottomPanel.add(returnBtn);
+        bottomPanel.add(addBtn);
+        bottomPanel.add(refreshBtn);
+        bottomPanel.add(statsBtn);
+
+        add(bottomPanel, BorderLayout.SOUTH);
+
+        // TODO 16: Обробники подій (лямбда-вирази)
+        searchBtn.addActionListener(e -> {
+            String query = searchField.getText().trim();
+            if (query.isEmpty()) {
+                refreshTable();
+            } else {
+                List<LibraryItem> results = manager.searchAll(query);
+                filterTable(results);
+            }
+        });
+
+        clearSearchBtn.addActionListener(e -> {
+            searchField.setText("");
+            filterCombo.setSelectedIndex(0);
+            refreshTable();
+        });
+
+        rentBtn.addActionListener(e -> rentSelectedItem());
+        returnBtn.addActionListener(e -> returnSelectedItem());
+        refreshBtn.addActionListener(e -> {
+            searchField.setText("");
+            filterCombo.setSelectedIndex(0);
+            refreshTable();
+        });
+        addBtn.addActionListener(e -> showAddDialog());
+        statsBtn.addActionListener(e -> showStatistics());
+        searchField.addActionListener(e -> searchBtn.doClick());
+
+        filterCombo.addActionListener(e -> {
+            String selected = (String) filterCombo.getSelectedItem();
+            List<LibraryItem> filtered = manager.getAllItems();
+            List<LibraryItem> result = new ArrayList<>();
+
+            if ("Книги".equals(selected)) {
+                for (LibraryItem item : filtered) if (item instanceof Book) result.add(item);
+            } else if ("Журнали".equals(selected)) {
+                for (LibraryItem item : filtered) if (item instanceof Magazine) result.add(item);
+            } else if ("DVD".equals(selected)) {
+                for (LibraryItem item : filtered) if (item instanceof DVD) result.add(item);
+            } else if ("Доступні".equals(selected)) {
+                for (LibraryItem item : filtered) if (item.isAvailable()) result.add(item);
+            } else if ("Орендовані".equals(selected)) {
+                for (LibraryItem item : filtered) if (!item.isAvailable()) result.add(item);
+            } else { // "Усі"
+                result = filtered;
+            }
+
+            filterTable(result);
+        });
+
+        refreshTable();
+    }
+
+    // TODO 17: refreshTable()
+    private void refreshTable() {
+        List<LibraryItem> items = manager.getAllItems();
+        filterTable(items);
+    }
+
+    // TODO 18: filterTable(List<LibraryItem> items)
+    private void filterTable(List<LibraryItem> items) {
+        tableModel.setRowCount(0); // очистити таблицю
+        if (items == null) return;
+        for (LibraryItem item : items) {
+            tableModel.addRow(item.toTableRow());
+        }
+    }
+
+    // TODO 19: rentSelectedItem()
+    private void rentSelectedItem() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Будь ласка, виберіть елемент для оренди",
+                    "Помилка",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String id = (String) tableModel.getValueAt(selectedRow, 0);
+        LibraryItem item = manager.findById(id);
+        if (item == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Елемент не знайдено",
+                    "Помилка",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (!item.isAvailable()) {
+            JOptionPane.showMessageDialog(this,
+                    "Цей елемент вже орендовано користувачем: " + item.getRentedBy(),
+                    "Помилка",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String userName = JOptionPane.showInputDialog(this,
+                "Введіть ім'я користувача:",
+                "Оренда елемента",
+                JOptionPane.QUESTION_MESSAGE);
+
+        if (userName != null) {
+            userName = userName.trim();
+            if (!userName.isEmpty()) {
+                boolean ok = item.rent(userName);
+                if (ok) {
+                    JOptionPane.showMessageDialog(this,
+                            "Елемент успішно орендовано!",
+                            "Успіх",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    refreshTable();
+                } else {
+                    JOptionPane.showMessageDialog(this,
+                            "Не вдалося орендувати елемент",
+                            "Помилка",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Ім'я користувача не може бути порожнім",
+                        "Помилка",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+        }
+    }
+
+    // TODO 20: returnSelectedItem()
+    private void returnSelectedItem() {
+        int selectedRow = table.getSelectedRow();
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(this,
+                    "Будь ласка, виберіть елемент для повернення",
+                    "Помилка",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String id = (String) tableModel.getValueAt(selectedRow, 0);
+        LibraryItem item = manager.findById(id);
+        if (item == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Елемент не знайдено",
+                    "Помилка",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (item.isAvailable()) {
+            JOptionPane.showMessageDialog(this,
+                    "Цей елемент не знаходиться в оренді",
+                    "Помилка",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Повернути елемент, орендований користувачем: " + item.getRentedBy() + "?",
+                "Підтвердження повернення",
+                JOptionPane.YES_NO_OPTION);
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            boolean ok = item.returnItem();
+            if (ok) {
+                JOptionPane.showMessageDialog(this,
+                        "Елемент успішно повернено!",
+                        "Успіх",
+                        JOptionPane.INFORMATION_MESSAGE);
+                refreshTable();
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Не вдалося повернути елемент",
+                        "Помилка",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    // НЕ ЗМІНЮЙТЕ (складний GUI код)
+    private void showAddDialog() {
+        String[] types = {"Книга", "Журнал", "DVD"};
+        String selectedType = (String) JOptionPane.showInputDialog(this,
+                "Виберіть тип елемента:",
+                "Додавання елемента",
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                types,
+                types[0]);
+
+        if (selectedType == null) return;
+
+        JPanel panel = new JPanel(new GridLayout(0, 2, 5, 5));
+        JTextField idField = new JTextField();
+        JTextField titleField = new JTextField();
+        JTextField yearField = new JTextField();
+
+        panel.add(new JLabel("ID:"));
+        panel.add(idField);
+        panel.add(new JLabel("Назва:"));
+        panel.add(titleField);
+        panel.add(new JLabel("Рік:"));
+        panel.add(yearField);
+
+        JTextField field1 = new JTextField();
+        JTextField field2 = new JTextField();
+
+        switch (selectedType) {
+            case "Книга":
+                panel.add(new JLabel("Автор:"));
+                panel.add(field1);
+                panel.add(new JLabel("Кількість сторінок:"));
+                panel.add(field2);
+                break;
+            case "Журнал":
+                panel.add(new JLabel("Номер випуску:"));
+                panel.add(field1);
+                panel.add(new JLabel("Видавець:"));
+                panel.add(field2);
+                break;
+            case "DVD":
+                panel.add(new JLabel("Режисер:"));
+                panel.add(field1);
+                panel.add(new JLabel("Тривалість (хв):"));
+                panel.add(field2);
+                break;
+        }
+
+        int result = JOptionPane.showConfirmDialog(this, panel,
+                "Введіть дані елемента",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE);
+
+        if (result == JOptionPane.OK_OPTION) {
+            try {
+                String id = idField.getText().trim();
+                String title = titleField.getText().trim();
+                int year = Integer.parseInt(yearField.getText().trim());
+
+                if (id.isEmpty() || title.isEmpty()) {
+                    throw new IllegalArgumentException("ID та назва обов'язкові");
+                }
+
+                LibraryItem newItem = null;
+
+                switch (selectedType) {
+                    case "Книга":
+                        String author = field1.getText().trim();
+                        int pages = Integer.parseInt(field2.getText().trim());
+                        newItem = new Book(id, title, year, author, pages);
+                        break;
+                    case "Журнал":
+                        int issueNumber = Integer.parseInt(field1.getText().trim());
+                        String publisher = field2.getText().trim();
+                        newItem = new Magazine(id, title, year, issueNumber, publisher);
+                        break;
+                    case "DVD":
+                        String director = field1.getText().trim();
+                        int duration = Integer.parseInt(field2.getText().trim());
+                        newItem = new DVD(id, title, year, director, duration);
+                        break;
+                }
+
+                manager.addItem(newItem);
+                refreshTable();
+                JOptionPane.showMessageDialog(this,
+                        "Елемент успішно додано!",
+                        "Успіх",
+                        JOptionPane.INFORMATION_MESSAGE);
+
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Невірний формат числових даних",
+                        "Помилка",
+                        JOptionPane.ERROR_MESSAGE);
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Помилка: " + ex.getMessage(),
+                        "Помилка",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    // НЕ ЗМІНЮЙТЕ (складний код зі статистикою)
+    private void showStatistics() {
+        List<LibraryItem> allItems = manager.getAllItems();
+
+        int totalCount = allItems.size();
+
+        // Підрахунок по типах
+        int bookCount = 0, magazineCount = 0, dvdCount = 0;
+        for (LibraryItem item : allItems) {
+            if (item instanceof Book) bookCount++;
+            else if (item instanceof Magazine) magazineCount++;
+            else if (item instanceof DVD) dvdCount++;
+        }
+
+        // Підрахунок орендованих
+        int rentedCount = 0;
+        for (LibraryItem item : allItems) {
+            if (!item.isAvailable()) rentedCount++;
+        }
+
+        double rentedPercentage = totalCount > 0 ? (rentedCount * 100.0 / totalCount) : 0;
+
+        // Найпопулярніший рік
+        Map<Integer, Integer> yearFrequency = new HashMap<>();
+        for (LibraryItem item : allItems) {
+            int year = item.getYear();
+            yearFrequency.put(year, yearFrequency.getOrDefault(year, 0) + 1);
+        }
+
+        int mostPopularYear = 0;
+        int maxCount = 0;
+        for (Map.Entry<Integer, Integer> entry : yearFrequency.entrySet()) {
+            if (entry.getValue() > maxCount) {
+                maxCount = entry.getValue();
+                mostPopularYear = entry.getKey();
+            }
+        }
+
+        StringBuilder stats = new StringBuilder();
+        stats.append("=== СТАТИСТИКА БІБЛІОТЕКИ ===\n\n");
+        stats.append("Всього елементів: ").append(totalCount).append("\n\n");
+        stats.append("За типами:\n");
+        stats.append("  - Книга: ").append(bookCount).append("\n");
+        stats.append("  - Журнал: ").append(magazineCount).append("\n");
+        stats.append("  - DVD: ").append(dvdCount).append("\n\n");
+        stats.append("Орендовано: ").append(rentedCount)
+                .append(" (").append(String.format("%.1f", rentedPercentage)).append("%)\n");
+        stats.append("Доступно: ").append(totalCount - rentedCount).append("\n\n");
+
+        if (maxCount > 0) {
+            stats.append("Найпопулярніший рік видання: ")
+                    .append(mostPopularYear)
+                    .append(" (").append(maxCount).append(" елементів)");
+        }
+
+        JTextArea textArea = new JTextArea(stats.toString());
+        textArea.setEditable(false);
+        textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+
+        JScrollPane scrollPane = new JScrollPane(textArea);
+        scrollPane.setPreferredSize(new Dimension(400, 300));
+
+        JOptionPane.showMessageDialog(this,
+                scrollPane,
+                "Статистика бібліотеки",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            LibraryManagementApp app = new LibraryManagementApp();
+            app.setLocationRelativeTo(null);
+            app.setVisible(true);
+        });
+    }
+}
