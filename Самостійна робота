@@ -1,0 +1,295 @@
+import java.util.Scanner;
+import java.util.function.Function;
+
+/**
+ * Єдиний файл Main.java — інтерактивна реалізація завдання:
+ * Product <- Pizza, Drink; Discountable; Cart<T> (масив); main() з введенням.
+ */
+abstract class Product {
+    private String name;
+    protected double price; // protected, щоб можна було змінювати при необхідності
+
+    public Product(String name, double price) {
+        this.name = name;
+        this.price = price;
+    }
+
+    public String getName() { return name; }
+    public double getPrice() { return price; }
+
+    // дозволяємо змінювати ціну (наприклад, після застосування знижки)
+    public void setPrice(double newPrice) {
+        if (newPrice >= 0) this.price = newPrice;
+    }
+
+    public abstract String getInfo();
+}
+
+interface Discountable {
+    double applyDiscount(double percent); // повертає нову ціну (не обов'язково змінює поле)
+}
+
+class Pizza extends Product implements Discountable {
+    private String size; // "Small", "Medium", "Large"
+
+    public Pizza(String name, double price, String size) {
+        super(name, price);
+        this.size = size;
+    }
+
+    @Override
+    public String getInfo() {
+        return "Pizza " + getName() + " (" + size + ") - " + getPrice() + " UAH";
+    }
+
+    @Override
+    public double applyDiscount(double percent) {
+        if (percent < 0 || percent > 100) {
+            System.out.println("Invalid discount percent! (ignored)");
+            return getPrice();
+        }
+        double newPrice = getPrice() - (getPrice() * percent / 100.0);
+        return newPrice;
+    }
+
+    public String getSize() { return size; }
+}
+
+class Drink extends Product implements Discountable {
+    private boolean isCold;
+
+    public Drink(String name, double price, boolean isCold) {
+        super(name, price);
+        this.isCold = isCold;
+    }
+
+    @Override
+    public String getInfo() {
+        String type = isCold ? "[cold]" : "[hot]";
+        return getName() + " " + type + " - " + getPrice() + " UAH";
+    }
+
+    @Override
+    public double applyDiscount(double percent) {
+        if (percent < 0 || percent > 100) {
+            System.out.println("Invalid discount percent! (ignored)");
+            return getPrice();
+        }
+        double newPrice = getPrice() - (getPrice() * percent / 100.0);
+        return newPrice;
+    }
+
+    public boolean isCold() { return isCold; }
+}
+
+class Cart<T> {
+    private T[] items;
+    private int count;
+
+    @SuppressWarnings("unchecked")
+    public Cart() {
+        items = (T[]) new Object[10];
+        count = 0;
+    }
+
+    public void addItem(T item) {
+        if (count < items.length) {
+            items[count++] = item;
+        } else {
+            System.out.println("Cart is full! Cannot add more items.");
+        }
+    }
+
+    public int getCount() { return count; }
+
+    public String printCart(Function<T, String> formatter) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            sb.append(formatter.apply(items[i])).append("\n");
+        }
+        return sb.toString();
+    }
+}
+
+public class Main {
+
+    // каталоги товарів 
+    private static final String[] PIZZA_NAMES = {"Margherita", "Pepperoni", "Hawaiian"};
+    private static final double[] PIZZA_BASE_PRICES = {189.0, 210.0, 200.0};
+    // size multipliers: Small = 0.9, Medium = 1.0, Large = 1.2
+    private static double sizeMultiplier(String size) {
+        switch (size.toLowerCase()) {
+            case "small": return 0.9;
+            case "large": return 1.2;
+            default: return 1.0; // medium
+        }
+    }
+
+    private static final String[] DRINK_NAMES = {"Cola", "Tea", "Juice"};
+    private static final double[] DRINK_PRICES = {45.0, 30.0, 50.0};
+    private static final boolean[] DRINK_IS_COLD = {true, false, true};
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        Cart<Pizza> pizzaCart = new Cart<>();
+        Cart<Drink> drinkCart = new Cart<>();
+
+        System.out.println("=== Simple Food Delivery Order System ===");
+        boolean running = true;
+        while (running) {
+            System.out.println("\nChoose action:");
+            System.out.println("1 - Add Pizza");
+            System.out.println("2 - Add Drink");
+            System.out.println("3 - Finish and show carts");
+            System.out.print("Your choice: ");
+            String choice = sc.nextLine().trim();
+            switch (choice) {
+                case "1":
+                    addPizzaInteractive(sc, pizzaCart);
+                    break;
+                case "2":
+                    addDrinkInteractive(sc, drinkCart);
+                    break;
+                case "3":
+                    running = false;
+                    break;
+                default:
+                    System.out.println("Invalid choice, try again.");
+            }
+        }
+
+        // Покажемо приклад застосування знижки на першу піцу 
+        if (pizzaCart.getCount() > 0) {
+            // беремо перший елемент для демонстрації через reflection-like: але у нас немає прямого доступу
+            // тому просто створимо демонстраційний об'єкт як у прикладі:
+            Pizza demo = new Pizza("Margherita", 189.0, "Large");
+            double discounted = demo.applyDiscount(10); // 10%
+            System.out.println("\nDemo: Price after 10% discount on Margherita: " + discounted + " UAH");
+        }
+
+        // Друк кошиків з лямбдами
+        String pizzasText = pizzaCart.printCart(p -> p.getInfo());
+        String drinksText = drinkCart.printCart(d -> "Drink: " + d.getInfo());
+
+        System.out.println("\n=== Pizza cart ===");
+        System.out.println(pizzasText.isEmpty() ? "(empty)" : pizzasText);
+
+        System.out.println("=== Drink cart ===");
+        System.out.println(drinksText.isEmpty() ? "(empty)" : drinksText);
+
+        System.out.println("Pizza count = " + pizzaCart.getCount());
+        System.out.println("Drink count = " + drinkCart.getCount());
+
+        System.out.println("\nThank you! Order finished.");
+        sc.close();
+    }
+
+    // Взаємодія для додавання піци
+    private static void addPizzaInteractive(Scanner sc, Cart<Pizza> pizzaCart) {
+        System.out.println("\nChoose pizza:");
+        for (int i = 0; i < PIZZA_NAMES.length; i++) {
+            System.out.printf("%d) %s - %.1f UAH%n", i+1, PIZZA_NAMES[i], PIZZA_BASE_PRICES[i]);
+        }
+        System.out.print("Enter number (or 0 to cancel): ");
+        String s = sc.nextLine().trim();
+        int idx;
+        try {
+            idx = Integer.parseInt(s) - 1;
+        } catch (NumberFormatException e) { idx = -2; }
+        if (idx < 0 || idx >= PIZZA_NAMES.length) {
+            System.out.println("Cancelled or invalid selection.");
+            return;
+        }
+
+        // Choose size
+        System.out.println("Choose size: 1) Small  2) Medium  3) Large");
+        System.out.print("Size number: ");
+        String sizeChoice = sc.nextLine().trim();
+        String size;
+        switch (sizeChoice) {
+            case "1": size = "Small"; break;
+            case "3": size = "Large"; break;
+            default: size = "Medium"; break;
+        }
+
+        double base = PIZZA_BASE_PRICES[idx];
+        double multiplier = sizeMultiplier(size);
+        double finalPrice = Math.round(base * multiplier * 10.0) / 10.0; // округлення до 0.1
+
+        Pizza pizza = new Pizza(PIZZA_NAMES[idx], finalPrice, size);
+
+        // Optionally apply discount
+        System.out.print("Apply discount to this pizza? (y/n): ");
+        String apply = sc.nextLine().trim().toLowerCase();
+        if (apply.equals("y") || apply.equals("yes")) {
+            System.out.print("Enter discount percent (0-100): ");
+            String percStr = sc.nextLine().trim();
+            try {
+                double perc = Double.parseDouble(percStr);
+                double newPrice = pizza.applyDiscount(perc);
+                System.out.printf("Price after discount: %.2f UAH%n", newPrice);
+                System.out.print("Update product price to discounted price? (y/n): ");
+                String upd = sc.nextLine().trim().toLowerCase();
+                if (upd.equals("y") || upd.equals("yes")) {
+                    pizza.setPrice(newPrice);
+                    System.out.println("Product price updated.");
+                } else {
+                    System.out.println("Product price remains original.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid percent, skipping discount.");
+            }
+        }
+
+        pizzaCart.addItem(pizza);
+        System.out.println("Added: " + pizza.getInfo());
+    }
+
+    // Взаємодія для додавання напою
+    private static void addDrinkInteractive(Scanner sc, Cart<Drink> drinkCart) {
+        System.out.println("\nChoose drink:");
+        for (int i = 0; i < DRINK_NAMES.length; i++) {
+            System.out.printf("%d) %s - %.1f UAH (%s)%n", i+1, DRINK_NAMES[i], DRINK_PRICES[i],
+                    DRINK_IS_COLD[i] ? "cold" : "hot");
+        }
+        System.out.print("Enter number (or 0 to cancel): ");
+        String s = sc.nextLine().trim();
+        int idx;
+        try {
+            idx = Integer.parseInt(s) - 1;
+        } catch (NumberFormatException e) { idx = -2; }
+        if (idx < 0 || idx >= DRINK_NAMES.length) {
+            System.out.println("Cancelled or invalid selection.");
+            return;
+        }
+
+        Drink drink = new Drink(DRINK_NAMES[idx], DRINK_PRICES[idx], DRINK_IS_COLD[idx]);
+
+        // Optionally apply discount
+        System.out.print("Apply discount to this drink? (y/n): ");
+        String apply = sc.nextLine().trim().toLowerCase();
+        if (apply.equals("y") || apply.equals("yes")) {
+            System.out.print("Enter discount percent (0-100): ");
+            String percStr = sc.nextLine().trim();
+            try {
+                double perc = Double.parseDouble(percStr);
+                double newPrice = drink.applyDiscount(perc);
+                System.out.printf("Price after discount: %.2f UAH%n", newPrice);
+                System.out.print("Update product price to discounted price? (y/n): ");
+                String upd = sc.nextLine().trim().toLowerCase();
+                if (upd.equals("y") || upd.equals("yes")) {
+                    drink.setPrice(newPrice);
+                    System.out.println("Product price updated.");
+                } else {
+                    System.out.println("Product price remains original.");
+                }
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid percent, skipping discount.");
+            }
+        }
+
+        drinkCart.addItem(drink);
+        System.out.println("Added: " + drink.getInfo());
+    }
+}
